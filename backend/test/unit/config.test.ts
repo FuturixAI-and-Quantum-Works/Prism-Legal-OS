@@ -33,6 +33,16 @@ describe("parseAppConfig", () => {
     expect(config.mail).toEqual({ kind: "console" });
     expect(config.rag).toEqual({ kind: "disabled" });
     expect(config.storage).toEqual({ kind: "disabled" });
+    expect(config.citations).toEqual({ unverified: "flag" });
+  });
+
+  it("accepts only the known policies for unverified citations", () => {
+    const parse = (CITATIONS_UNVERIFIED: string) =>
+      parseAppConfig({ ...validProductionEnvironment, CITATIONS_UNVERIFIED }).citations.unverified;
+
+    expect(parse("drop")).toBe("drop");
+    expect(parse("")).toBe("flag");
+    expect(() => parse("hide")).toThrow();
   });
 
   it.each([

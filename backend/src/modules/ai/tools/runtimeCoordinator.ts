@@ -7,7 +7,13 @@ import {
   type AiTask,
   type LlmMessage,
 } from "../../../lib/llm/index.js";
-import { CITATIONS_OPEN_TAG, parseDocumentCitationAnnotations } from "../citations/citations.js";
+import {
+  CITATIONS_OPEN_TAG,
+  parseDocumentCitationAnnotations,
+  verifyCitations,
+  type UnverifiedCitationPolicy,
+} from "../citations/citations.js";
+import { DocumentReadError, readDocumentContent } from "./documentContent.js";
 import { getAiToolSchemas, toolRegistry } from "./registry.js";
 import { createEmptyTabularCellStore, type TabularCellStore } from "./tabularExecutors.js";
 import { createToolExecutionEvents, type ToolExecutionContext, type ToolScope } from "./types.js";
@@ -36,11 +42,12 @@ export async function runLLMStream(params: {
   workflowStore?: WorkflowStore;
   tabularStore?: TabularCellStore;
   citationParser?: RuntimeCitationParser;
+  unverifiedCitations?: UnverifiedCitationPolicy;
   model?: string;
   runtime?: AiRuntimeContext;
   task?: AiTask;
   chatId?: string | null;
-}): Promise<{ fullText: string; events: AssistantEvent[] }> {
+}): Promise<{ fullText: string; events: AssistantEvent[]; citations: readonly unknown[] }> {
   const {
     apiMessages,
     docStore,
@@ -52,6 +59,7 @@ export async function runLLMStream(params: {
     workflowStore,
     tabularStore,
     citationParser,
+    unverifiedCitations = "flag",
     model,
     runtime,
     task = "main",
@@ -237,8 +245,28 @@ export async function runLLMStream(params: {
   });
   flushText(true);
 
-  const citationResult = parseCitationsForTurn(fullText);
-  const citations = citationResult.status === "valid" ? [...citationResult.citations] : [];
-  write({ type: "citations", citations });
-  return { fullText, events };
+  const readCitedDocument = async (docId: string): Promise<string | null> => {
+    try {
+      return await readDocumentContent(docId, docStore, write, docIndex, {
+        emitEvents: false,
+        signal,
+      });
+    } catch (error) {
+      if (error instanceof DocumentReadError) return null;
+      throw error;
+    }
+  };
+  const collectCitations = async (): Promise<readonly unknown[]> => {
+    if (citationParser) {
+      const result = citationParser(fullText);
+      return result.status === "valid" ? result.citations : [];
+    }
+    const result = parseDocumentCitationAnnotations(fullText, docIndex);
+    return result.status === "valid"
+      ? verifyCitations(result.citations, readCitedDocument, unverifiedCitations)
+      : [];
+  };
+  const citations = await collectCitations();
+  write({ type: "citations", citations: [...citations] });
+  return { fullText, events, citations };
 }

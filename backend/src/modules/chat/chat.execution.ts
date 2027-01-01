@@ -19,7 +19,7 @@ import {
   type InterviewState,
 } from "../../lib/templateInterview.js";
 import { applyDisplayedItem } from "../ai/context/promptContext.js";
-import { extractAnnotations } from "../ai/citations/citations.js";
+import { extractAnnotations, type UnverifiedCitationPolicy } from "../ai/citations/citations.js";
 import { buildMessages } from "../ai/prompts/chatPrompt.js";
 import { runLLMStream } from "../ai/tools/runtimeCoordinator.js";
 import type { ChatContextRepository } from "./chat.context.repository.js";
@@ -48,6 +48,7 @@ export class ChatAiExecution {
   constructor(
     private readonly contextRepository: Pick<ChatContextRepository, "enrichWithPriorEvents">,
     private readonly documentCreator: DocumentCreator,
+    private readonly unverifiedCitations: UnverifiedCitationPolicy = "flag",
   ) {}
 
   async prepareEphemeral(
@@ -104,7 +105,7 @@ export class ChatAiExecution {
     promptExtra?: string,
   ): Promise<HandlerOutcome> {
     const apiMessages = await this.buildApiMessages(context, promptExtra);
-    const { fullText, events } = await runLLMStream({
+    const { fullText, events, citations } = await runLLMStream({
       apiMessages,
       docStore: context.docStore,
       docIndex: context.docIndex,
@@ -121,13 +122,14 @@ export class ChatAiExecution {
       model: context.req.model,
       runtime: context.aiRuntime,
       chatId: context.session.chatId,
+      unverifiedCitations: this.unverifiedCitations,
       signal,
       documentCreator: this.documentCreator,
     });
     return {
       fullText,
       events,
-      annotations: extractAnnotations(fullText, context.docIndex, events),
+      annotations: extractAnnotations(citations, events),
     };
   }
 

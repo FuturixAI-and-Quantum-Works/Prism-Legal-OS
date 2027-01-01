@@ -2,7 +2,11 @@ import { baseApi } from '../../store/api/baseApi'
 import type { Project, CreateProjectRequest, UpdateProjectRequest } from '../../store/types'
 import { streamSSE, type StreamOutcome } from '../../lib/sseTransport'
 import { apiUrl } from '../../lib/apiTransport'
-import { isChatStreamEvent, type ChatStreamEvent } from '@prism/protocol'
+import {
+  isChatStreamEvent,
+  type ChatStreamEvent,
+  type CheckedDocumentCitation,
+} from '@prism/protocol'
 
 export type ProjectShareRole = 'editor' | 'viewer'
 export type ProjectAccessRole = 'owner' | 'admin' | ProjectShareRole
@@ -49,6 +53,7 @@ export interface ProjectMembersResponse {
 export interface ProjectChatMessage {
   role: 'user' | 'assistant'
   content: string
+  citations?: readonly CheckedDocumentCitation[]
 }
 
 export interface ProjectChatDocument {

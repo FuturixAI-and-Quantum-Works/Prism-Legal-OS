@@ -41,6 +41,13 @@ export type DocumentCitation = Readonly<{
   quote: string;
 }>;
 
+export const CITATION_VERIFICATIONS = ["verified", "page_corrected", "unverified"] as const;
+
+export type CitationVerification = (typeof CITATION_VERIFICATIONS)[number];
+
+export type CheckedDocumentCitation = DocumentCitation &
+  Readonly<{ verification: CitationVerification }>;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -151,4 +158,13 @@ export function parseCitationBlock<Citation>(
 
 export function parseDocumentCitationBlock(text: string): CitationBlockResult<DocumentCitation> {
   return parseCitationBlock(text, decodeDocumentCitations);
+}
+
+export function decodeCheckedCitations(values: readonly unknown[]): CheckedDocumentCitation[] {
+  return values.flatMap((value) => {
+    if (!isRecord(value)) return [];
+    const verification = CITATION_VERIFICATIONS.find((status) => status === value.verification);
+    const citation = decodeDocumentCitations([value])?.[0];
+    return verification && citation ? [{ ...citation, verification }] : [];
+  });
 }

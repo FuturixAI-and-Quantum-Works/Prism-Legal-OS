@@ -1,3 +1,4 @@
+import { getAppConfig } from "../../config.js";
 import { ChatContextAssembler } from "./chat.context.js";
 import { ChatCoordinator } from "./chat.coordinator.js";
 import {
@@ -23,7 +24,7 @@ export function createChatComposition(documents: DocumentCreator) {
     new ChatSessionResolver(repository, policy),
     new ChatContextAssembler(contextRepository),
     new ChatTurnPersistence(repository),
-    new ChatAiExecution(contextRepository, documents),
+    new ChatAiExecution(contextRepository, documents, getAppConfig().citations.unverified),
   );
   const management = new ChatManagementService(repository, policy);
   return {

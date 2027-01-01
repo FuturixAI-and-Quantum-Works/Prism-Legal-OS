@@ -17,6 +17,7 @@ x-backend-environment: &backend-environment
   RESEND_API_KEY: ${RESEND_API_KEY:?Set RESEND_API_KEY in .env}
   MAIL_FROM: ${MAIL_FROM:-onboarding@resend.dev}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  CITATIONS_UNVERIFIED: ${CITATIONS_UNVERIFIED:-}
 
 x-backend-service: &backend-service
   image: prism-backend:local

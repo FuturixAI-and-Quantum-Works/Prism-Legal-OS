@@ -7,7 +7,17 @@ import { ChatMarkdown } from './ChatMarkdown'
 
 const fontFamily = '-apple-system, BlinkMacSystemFont, "SF Pro", "Segoe UI", Roboto, sans-serif'
 
-function Citations({ citations }: { citations: ParsedCitation[] }) {
+function citationTitle(citation: ParsedCitation) {
+  if (citation.verification === 'unverified') {
+    return `This quote could not be confirmed in the document: ${citation.quote}`
+  }
+  if (citation.verification === 'page_corrected') {
+    return `Page corrected after checking the document: ${citation.quote}`
+  }
+  return citation.quote
+}
+
+function Citations({ citations }: { citations: readonly ParsedCitation[] }) {
   if (citations.length === 0) return null
 
   return (
@@ -23,23 +33,24 @@ function Citations({ citations }: { citations: ParsedCitation[] }) {
       {citations.map((citation) => (
         <div
           key={citation.ref}
-          title={citation.quote}
+          title={citationTitle(citation)}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
             gap: '4px',
             padding: '4px 8px',
-            backgroundColor: '#F5F5F5',
+            backgroundColor: citation.verification === 'unverified' ? '#FFFBEB' : '#F5F5F5',
             border: '1px solid #E5E5E5',
             borderRadius: '6px',
             fontSize: '11px',
             fontWeight: 500,
-            color: '#3B5998',
+            color: citation.verification === 'unverified' ? '#92400E' : '#3B5998',
             cursor: 'default',
           }}
         >
           <span style={{ fontWeight: 600 }}>[{citation.ref}]</span>
           <span>Page {citation.page}</span>
+          {citation.verification === 'unverified' && <span>· Quote not confirmed</span>}
         </div>
       ))}
     </div>
@@ -211,10 +222,13 @@ function ChatMessage({
   onNavigateBottleneck,
   setMatchIndexes,
 }: ChatMessageProps) {
-  const { cleanContent, citations, bottlenecks } =
-    message.role === 'assistant'
-      ? parseMessageContent(message.content)
-      : { cleanContent: message.content, citations: [], bottlenecks: [] }
+  const {
+    cleanContent,
+    citations: embeddedCitations,
+    bottlenecks,
+  } = message.role === 'assistant'
+    ? parseMessageContent(message.content)
+    : { cleanContent: message.content, citations: [], bottlenecks: [] }
 
   return (
     <div
@@ -250,7 +264,7 @@ function ChatMessage({
           </p>
         )}
       </div>
-      <Citations citations={citations} />
+      <Citations citations={message.citations ?? embeddedCitations} />
       <BottleneckNavigation
         bottlenecks={bottlenecks}
         editor={editor}
