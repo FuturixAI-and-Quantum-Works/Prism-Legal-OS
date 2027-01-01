@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { ChatStreamEvent } from '@prism/protocol'
+import {
+  decodeCheckedCitations,
+  type ChatStreamEvent,
+  type CheckedDocumentCitation,
+} from '@prism/protocol'
 import type { BrowseFile } from '../files/fileBrowserTypes'
 import type {
   ChatSourceResultArtifact,
@@ -130,6 +134,7 @@ export function useDocumentChat(input: UseDocumentChatInput) {
     setToolCalls(new Map())
 
     let accumulatedText = ''
+    let citations: readonly CheckedDocumentCitation[] = []
     let handledStreamError = false
     const showAssistantError = (message: string) => {
       if (handledStreamError) return
@@ -231,13 +236,17 @@ export function useDocumentChat(input: UseDocumentChatInput) {
               }
               break
             }
+            case 'citations':
+              citations = decodeCheckedCitations(event.citations)
+              break
             case 'source_results':
               setSourceResults((current) => [...current, ...event.results])
               break
             case 'done':
               if (!handledStreamError) {
                 setIsStreaming(false)
-                if (accumulatedText) append({ role: 'assistant', content: accumulatedText })
+                if (accumulatedText)
+                  append({ role: 'assistant', content: accumulatedText, citations })
                 setStreamingText('')
                 setIsSending(false)
                 input.refreshActivity()

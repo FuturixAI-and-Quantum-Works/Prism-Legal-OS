@@ -174,6 +174,7 @@ const appConfigSchema = z.object({
     }),
     openai: providerSchema,
   }),
+  citations: z.object({ unverified: z.enum(["flag", "drop"]) }),
 });
 
 type DeepReadonly<T> = T extends readonly (infer Item)[]
@@ -410,6 +411,7 @@ export function parseAppConfig(environment: Environment): AppConfig {
       credentialEncryption,
       openai: openaiApiKey ? { kind: "configured", apiKey: openaiApiKey } : { kind: "disabled" },
     },
+    citations: { unverified: environment.CITATIONS_UNVERIFIED?.trim() || "flag" },
   });
   return deepFreeze(parsed);
 }

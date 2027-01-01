@@ -1,10 +1,11 @@
 import {
   parseDocumentCitationBlock,
   type CitationBlockStatus,
+  type CitationVerification,
   type DocumentCitation,
 } from '@prism/protocol'
 
-export type ParsedCitation = DocumentCitation
+export type ParsedCitation = DocumentCitation & Readonly<{ verification?: CitationVerification }>
 
 export interface ParsedBottleneck {
   bottleneck: string

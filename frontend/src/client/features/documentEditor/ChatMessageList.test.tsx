@@ -83,4 +83,34 @@ describe('ChatMessageList', () => {
     expect(screen.getByText('**Keep literal**')).toBeInTheDocument()
     expect(screen.getByTitle('This section no longer exists')).toBeDisabled()
   })
+
+  it('tells confirmed, corrected, and unconfirmed quotes apart', () => {
+    const citation = { doc_id: 'doc-0', page: 3, quote: 'Quoted source' }
+    render(
+      <ChatMessageList
+        messages={[
+          {
+            role: 'assistant',
+            content: 'Answer [1][2][3].',
+            citations: [
+              { ...citation, ref: 1, verification: 'verified' },
+              { ...citation, ref: 2, verification: 'page_corrected' },
+              { ...citation, ref: 3, verification: 'unverified' },
+            ],
+          },
+        ]}
+        editor={null}
+        matchIndexes={{}}
+        onNavigateBottleneck={vi.fn()}
+        setMatchIndexes={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByTitle('Quoted source')).toHaveTextContent('[1]Page 3')
+    expect(screen.getByTitle(/^Page corrected after checking/)).toHaveTextContent('[2]Page 3')
+    expect(screen.getByTitle(/could not be confirmed/)).toHaveTextContent(
+      '[3]Page 3· Quote not confirmed',
+    )
+    expect(screen.getAllByText(/not confirmed/)).toHaveLength(1)
+  })
 })

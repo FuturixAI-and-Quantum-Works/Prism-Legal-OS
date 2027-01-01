@@ -2,9 +2,11 @@ import {
   CITATIONS_OPEN_TAG,
   parseDocumentCitationBlock,
   type CitationBlockResult,
+  type CitationVerification,
   type DocumentCitation,
 } from "@prism/protocol";
 import type { AssistantEvent, DocIndex } from "../tools/runtimeTypes.js";
+import { createQuoteVerifier, type QuoteVerifier } from "./quoteVerification.js";
 
 export { CITATIONS_OPEN_TAG };
 
@@ -26,6 +28,12 @@ export type DocumentCitationAnnotation =
       version_number: null;
       filename: null;
     });
+
+export type CheckedCitationAnnotation = DocumentCitationAnnotation & {
+  verification: CitationVerification;
+};
+
+export type UnverifiedCitationPolicy = "flag" | "drop";
 
 function resolveCitation(
   citation: DocumentCitation,
@@ -68,13 +76,42 @@ export function parseDocumentCitationAnnotations(
   };
 }
 
+export async function verifyCitations(
+  citations: readonly DocumentCitationAnnotation[],
+  readDocument: (docId: string) => Promise<string | null>,
+  policy: UnverifiedCitationPolicy,
+): Promise<CheckedCitationAnnotation[]> {
+  if (citations.length === 0) return [];
+  const verifiers = new Map<string, QuoteVerifier | null>();
+  const counts: Record<CitationVerification, number> = {
+    verified: 0,
+    page_corrected: 0,
+    unverified: 0,
+  };
+  const checked: CheckedCitationAnnotation[] = [];
+  for (const citation of citations) {
+    if (citation.resolution === "resolved" && !verifiers.has(citation.doc_id)) {
+      const text = await readDocument(citation.doc_id);
+      verifiers.set(citation.doc_id, text === null ? null : createQuoteVerifier(text));
+    }
+    const verify = verifiers.get(citation.doc_id);
+    const result = verify
+      ? verify(citation.quote, citation.page)
+      : { verification: "unverified" as const, page: citation.page };
+    counts[result.verification] += 1;
+    checked.push({ ...citation, ...result });
+  }
+  console.info("[citations] checked", counts);
+  return policy === "drop"
+    ? checked.filter((citation) => citation.verification !== "unverified")
+    : checked;
+}
+
 export function extractAnnotations(
-  fullText: string,
-  docIndex: DocIndex,
+  citations: readonly unknown[],
   events?: readonly AssistantEvent[],
 ): unknown[] {
-  const parsed = parseDocumentCitationAnnotations(fullText, docIndex);
-  const out: unknown[] = parsed.status === "valid" ? [...parsed.citations] : [];
+  const out: unknown[] = [...citations];
   if (events) {
     for (const event of events) {
       if (event.type === "doc_edited") {

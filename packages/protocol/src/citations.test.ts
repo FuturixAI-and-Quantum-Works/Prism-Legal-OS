@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDocumentCitationBlock } from "./citations";
+import { decodeCheckedCitations, parseDocumentCitationBlock } from "./citations";
 
 function citationBlock(payload: string): string {
   return `Before<CITATIONS>${payload}</CITATIONS>After`;
@@ -124,5 +124,21 @@ describe("document citation blocks", () => {
       reason: "multiple_blocks",
       visibleText: text,
     });
+  });
+});
+
+describe("checked citations", () => {
+  const citation = { ref: 1, doc_id: "doc-0", page: 2, quote: "Clause", verification: "verified" };
+
+  it("keeps well-formed citations and ignores the rest", () => {
+    expect(
+      decodeCheckedCitations([
+        { ...citation, type: "citation_data", filename: "Agreement.pdf" },
+        { ...citation, verification: "certain" },
+        { ...citation, page: 0 },
+        { ref: 1, col_index: 0, row_index: 0, quote: "Cell" },
+        null,
+      ]),
+    ).toEqual([citation]);
   });
 });
